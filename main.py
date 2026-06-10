@@ -280,7 +280,7 @@ def export_plot():
     if filepath:
         fig.savefig(filepath, dpi=300, bbox_inches='tight')
 
-tk.Label(ctrl_frame, text="Станция:", bg="#f0f2f5").pack(side=tk.LEFT, padx=4)
+tk.Label(ctrl_frame, text="Поражение:", bg="#f0f2f5").pack(side=tk.LEFT, padx=4)
 
 station_combo = ttk.Combobox(ctrl_frame, textvariable=station_var, values=["Все"] + sorted(df_raw['les_id'].unique().astype(str).tolist(), key=int), width=10,state="readonly")
 
