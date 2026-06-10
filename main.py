@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import ttk, filedialog
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -18,13 +18,29 @@ df_work = None
 fig = plt.Figure(figsize=(9, 5.5), dpi=100)
 canvas = None
 current_chart = "line"
+station_var = None
 
 plt.rcParams['font.sans-serif'] = ['Arial', 'DejaVu Sans', 'Liberation Sans']
 plt.rcParams['axes.unicode_minus'] = False
 
-df_raw = pd.read_csv('c:/Users/21das/OneDrive/Desktop/123/Proga/laba6/Code/data.csv')
+df_raw = pd.read_csv('data.csv')
 ctrl_frame = tk.Frame(root, bg="#f0f2f5")
 ctrl_frame.pack(fill=tk.X, padx=10, pady=5)
+
+station_var = tk.StringVar(value="Все")
+
+def get_filtered_data():
+    sel = station_var.get()
+
+    if sel == "Все":
+
+        return df_work.copy()
+
+    return df_work.loc[df_work['les_id'] == int(sel)].copy()
+
+def on_station_change(event=None):
+
+    change_chart(current_chart)
 
 def preprocess_data():
     data = df_raw.copy()
@@ -114,8 +130,10 @@ def plot_line():
 
     ax = fig.add_subplot(111)
 
-    df_work['ery_round'] = (df_work['ery'] // 10 * 10).astype(int)
-    avg_area = df_work.groupby('ery_round')['area'].mean()
+    data = get_filtered_data()
+
+    data['ery_round'] = (data['ery'] // 10 * 10).astype(int)
+    avg_area = data.groupby('ery_round')['area'].mean()
 
     ax.plot(avg_area.index, avg_area.values, marker='o')
 
@@ -133,8 +151,10 @@ def plot_bar():
 
     ax = fig.add_subplot(111)
 
-    df_work['ery_round'] = (df_work['ery'] // 10 * 10).astype(int)
-    counts = df_work['ery_round'].value_counts().sort_index()
+    data = get_filtered_data()
+
+    data['ery_round'] = (data['ery'] // 10 * 10).astype(int)
+    counts = data['ery_round'].value_counts().sort_index()
 
     ax.bar(counts.index.astype(str), counts.values)
 
@@ -150,7 +170,9 @@ def plot_scatter():
 
     ax = fig.add_subplot(111)
 
-    ax.scatter(df_work['area'], df_work['mois'], alpha=0.6)
+    data = get_filtered_data()
+
+    ax.scatter(data['area'], data['mois'], alpha=0.6)
 
     ax.set_title("Площадь vs Гидратация")
     ax.set_xlabel("Площадь, см²")
@@ -164,7 +186,9 @@ def plot_heat_map():
 
     ax = fig.add_subplot(111)
 
-    corr = df_work[['area', 'ery', 'mel', 'mois', 'severity']].corr()
+    data = get_filtered_data()
+
+    corr = data[['area', 'ery', 'mel', 'mois', 'severity']].corr()
 
     sns.heatmap(corr, annot=True, cmap='coolwarm', ax=ax)
 
@@ -178,6 +202,8 @@ def kdel_plot():
 
     ax = fig.add_subplot(111)
 
+    data = get_filtered_data()
+
     def area_spec(area):
         if pd.isna(area):
             return "0"
@@ -188,9 +214,9 @@ def kdel_plot():
         else:
             return "large"
     
-    df_work['area_spec'] = df_work['area'].apply(area_spec)
+    data['area_spec'] = data['area'].apply(area_spec)
 
-    sns.boxenplot(data=df_work, x="area_spec", y="area", order=['small', 'medium', 'large'], ax=ax)
+    sns.boxenplot(data=data, x="area_spec", y="area", order=['small', 'medium', 'large'], ax=ax)
 
     ax.set_title("Импровизация")
     ax.set_xlabel("Категория площади")
@@ -203,6 +229,8 @@ def att_his():
 
     ax = fig.add_subplot(111)
 
+    data = get_filtered_data()
+
     def mel_spec(mel):
         if pd.isna(mel):
             return "0"
@@ -213,9 +241,9 @@ def att_his():
         else:
             return "high_mel"
 
-    df_work['mel_spec'] = df_work['mel'].apply(mel_spec)
+    data['mel_spec'] = data['mel'].apply(mel_spec)
 
-    sns.boxplot(data=df_work, x="mel_spec", y="mel", order=['low_mel', 'medium_mel', 'high_mel'], ax=ax)
+    sns.boxplot(data=data, x="mel_spec", y="mel", order=['low_mel', 'medium_mel', 'high_mel'], ax=ax)
 
     ax.set_title("Импровизация 2")
     ax.set_xlabel("Тип пигментации")
@@ -252,6 +280,14 @@ def export_plot():
     if filepath:
         fig.savefig(filepath, dpi=300, bbox_inches='tight')
 
+tk.Label(ctrl_frame, text="Станция:", bg="#f0f2f5").pack(side=tk.LEFT, padx=4)
+
+station_combo = ttk.Combobox(ctrl_frame, textvariable=station_var, values=["Все"] + sorted(df_raw['les_id'].unique().astype(str).tolist(), key=int), width=10,state="readonly")
+
+station_combo.pack(side=tk.LEFT, padx=4)
+
+station_combo.bind("<<ComboboxSelected>>", on_station_change)
+
 tk.Button(ctrl_frame, text="Линейный", command=lambda: change_chart("line"), width=14).pack(side=tk.LEFT, padx=4)
 
 tk.Button(ctrl_frame, text="Столбчатый", command=lambda: change_chart("bar"), width=14).pack(side=tk.LEFT, padx=4)
@@ -263,7 +299,6 @@ tk.Button(ctrl_frame, text="HeatMap", command=lambda: change_chart("heat"), widt
 tk.Button(ctrl_frame, text="Boxenplot", command=lambda: change_chart("imp"), width=14).pack(side=tk.LEFT, padx=4)
 
 tk.Button(ctrl_frame, text="Boxplot", command=lambda: change_chart("imp2"), width=14).pack(side=tk.LEFT, padx=4)
-
 
 df_work = preprocess_data()
 root.update()
